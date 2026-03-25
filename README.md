@@ -6,22 +6,26 @@
 
 ## 📋 Overview
 
-This script queries Google Earth Engine to compute, for each site in a coordinate table, the **mean probability of built-up land cover** within a 5 km circular buffer for every year from **2015 to 2025**.
+This repository contains two scripts:
+
+| Script | Purpose |
+|--------|---------|
+| `extract_builtup_proportion.py` | **Step 1** — Queries Google Earth Engine to extract annual built-up proportions → saves a CSV table |
+| `plot_builtup_heatmap.py` | **Step 2** — Reads the CSV and generates figures (no GEE required) |
 
 Results are exported as:
 - A **wide-format CSV table** (sites × years)
-- A **climate-stripes heatmap** (PNG + PDF) showing the anomaly relative to the 2024 baseline — cells are coloured red (more built-up than 2024) or blue (less built-up than 2024)
+- A **climate-stripes heatmap** (PNG + PDF) showing the anomaly relative to a chosen baseline year — cells coloured red (more built-up) or blue (less built-up)
 
 ### Example output figure
 
-The figure follows a *climate stripes* design:
-
 | Axis | Meaning |
 |------|---------|
-| Rows | Monitoring sites (grouped by type: Freshwater / River / Marine) |
+| Rows | Monitoring sites grouped by type (Freshwater / River / Marine) |
 | Columns | Years 2015 – 2025 |
 | Colour | Deviation from the **2024 baseline** (red = increase, blue = decrease) |
 | Cell text | Raw built-up proportion (%) |
+| Bold column border | Marks the baseline year |
 
 ---
 
@@ -31,9 +35,11 @@ The figure follows a *climate stripes* design:
 gee/
 ├── data/
 │   └── sites_list_eu.csv           # Input: site coordinates
-├── extract_builtup_proportion.py   # Main GEE extraction script
+├── extract_builtup_proportion.py   # Step 1: GEE extraction → CSV
+├── plot_builtup_heatmap.py         # Step 2: CSV → figures (standalone)
 ├── requirements.txt                # Python dependencies
 ├── .gitignore
+├── LICENSE
 └── README.md
 ```
 
@@ -52,7 +58,7 @@ gee/
 ## ⚙️ Requirements
 
 - Python ≥ 3.9
-- A **Google Earth Engine account** (free for research: [signup](https://earthengine.google.com/))
+- A **Google Earth Engine account** (free for research: [signup](https://earthengine.google.com/)) — only needed for Step 1
 
 Install Python dependencies:
 
@@ -64,7 +70,9 @@ pip install -r requirements.txt
 
 ## 🚀 Usage
 
-### 1. Authenticate with GEE (first time only)
+### Step 1 — Extract data from GEE
+
+#### 1a. Authenticate (first time only)
 
 ```bash
 earthengine authenticate
@@ -72,20 +80,56 @@ earthengine authenticate
 
 This opens a browser window — log in with the Google account linked to your GEE project.
 
-### 2. Run the script
+#### 1b. Run the extraction
 
 ```bash
 python extract_builtup_proportion.py
 ```
 
-Progress is printed to the console for each site × year combination (~451 API calls for 41 sites × 11 years). Expected runtime: **5–15 minutes** depending on connection speed and GEE quota.
+Progress is printed for each site × year (~451 API calls for 41 sites × 11 years).
+Expected runtime: **5–15 minutes** depending on connection and GEE quota.
 
-### 3. Outputs
+**Output:** `builtup_proportion.csv`
+
+---
+
+### Step 2 — Generate figures (no GEE needed)
+
+```bash
+python plot_builtup_heatmap.py
+```
+
+#### CLI options
+
+| Flag | Short | Default | Description |
+|------|-------|---------|-------------|
+| `--input PATH` | `-i` | `builtup_proportion.csv` | Path to the input CSV |
+| `--baseline YEAR` | `-b` | `2024` | Reference year for the anomaly colour scale |
+| `--dpi N` | | `150` | Output PNG resolution |
+| `--exclude-types TYPE [TYPE …]` | `-e` | _(none)_ | Site type(s) to exclude (case-insensitive) |
+
+#### Examples
+
+```bash
+# Default run
+python plot_builtup_heatmap.py
+
+# Exclude Marine sites
+python plot_builtup_heatmap.py --exclude-types Marine
+
+# Exclude Marine and River sites
+python plot_builtup_heatmap.py --exclude-types Marine River
+
+# Use 2020 as baseline, high-res PNG, custom CSV path
+python plot_builtup_heatmap.py --input results/builtup.csv --baseline 2020 --dpi 300
+```
+
+**Outputs:**
 
 | File | Description |
 |------|-------------|
 | `builtup_proportion.csv` | Wide table: `Site \| X \| Y \| Type \| Cont \| 2015 \| … \| 2025` |
-| `builtup_proportion_trends.png` | Climate-stripes heatmap (150 dpi PNG) |
+| `builtup_proportion_trends.png` | Climate-stripes heatmap (PNG) |
 | `builtup_proportion_trends.pdf` | Same figure as vector PDF |
 
 ---
@@ -104,14 +148,15 @@ Progress is printed to the console for each site × year combination (~451 API c
 
 ## 🔧 Configuration
 
-Key parameters can be changed at the top of the script (section `# 2. Configuration`):
+Key parameters in `extract_builtup_proportion.py` (section `# 2. Configuration`):
 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `BUFFER_M` | `5000` | Buffer radius in metres |
 | `YEARS` | `2015–2025` | Year range to extract |
-| `BASELINE_YEAR` | `2024` | Reference year for heatmap anomaly |
 | `DW_COLLECTION` | `GOOGLE/DYNAMICWORLD/V1` | GEE collection ID |
+
+The baseline year for the figure is controlled via the `--baseline` flag in `plot_builtup_heatmap.py` (default: `2024`).
 
 ---
 
@@ -121,7 +166,7 @@ See [`requirements.txt`](requirements.txt).
 
 | Package | Purpose |
 |---------|---------|
-| `earthengine-api` | Google Earth Engine Python client |
+| `earthengine-api` | Google Earth Engine Python client (Step 1 only) |
 | `pandas` | CSV I/O and data manipulation |
 | `numpy` | Numerical computations |
 | `matplotlib` | Figure generation |
